@@ -1,0 +1,156 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  calidad:
+    name: Lint, tipos, tests y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Tipos (tsc --noEmit)
+        run: pnpm typecheck
+
+      - name: Tests (Vitest)
+        run: pnpm test
+
+      - name: Build (next build)
+        run: pnpm build
+
+  e2e:
+    name: E2E contra el backend real
+    runs-on: ubuntu-latest
+    needs: calidad
+    timeout-minutes: 25
+    env:
+      # Token de solo lectura para clonar el repo privado JosueML/yumuri-backend (ver README).
+      BACKEND_REPO_TOKEN: ${{ secrets.BACKEND_REPO_TOKEN }}
+      API_URL: http://localhost:3000
+      E2E_ADMIN_EMAIL: admin@yumuri.test
+      E2E_ADMIN_PASSWORD: admin-e2e-12345
+      FORWARD_CLIENT_IP: "1"
+    steps:
+      - name: Comprobar el secreto BACKEND_REPO_TOKEN
+        id: secreto
+        run: |
+          if [ -z "$BACKEND_REPO_TOKEN" ]; then
+            echo "::warning title=E2E omitidos::Falta el secreto BACKEND_REPO_TOKEN para clonar JosueML/yumuri-backend. Ver la sección «CI» del README."
+            echo "disponible=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "disponible=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.secreto.outputs.disponible == 'true'
+        with:
+          path: frontend
+
+      - name: Clonar el backend
+        if: steps.secreto.outputs.disponible == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: JosueML/yumuri-backend
+          ref: master
+          token: ${{ secrets.BACKEND_REPO_TOKEN }}
+          path: backend
+
+      - uses: pnpm/action-setup@v4
+        if: steps.secreto.outputs.disponible == 'true'
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v4
+        if: steps.secreto.outputs.disponible == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            frontend/pnpm-lock.yaml
+            backend/pnpm-lock.yaml
+
+      - name: Compilar y arrancar el backend (SQLite temporal)
+        if: steps.secreto.outputs.disponible == 'true'
+        working-directory: backend
+        env:
+          NODE_ENV: development
+          DB_TYPE: sqlite
+          DB_FILE: ${{ runner.temp }}/yumuri-e2e.sqlite
+          JWT_SECRET: secreto-solo-para-e2e-no-usar-en-produccion
+          ADMIN_EMAIL: ${{ env.E2E_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ env.E2E_ADMIN_PASSWORD }}
+          ADMIN_NOMBRE: Admin E2E
+          TRUST_PROXY: "1"
+          TZ: America/Havana
+          PORT: "3000"
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+          nohup node dist/main > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3000/health > /dev/null; then
+              echo "Backend listo"; exit 0
+            fi
+            sleep 1
+          done
+          echo "El backend no respondió en /health"; cat "$RUNNER_TEMP/backend.log"; exit 1
+
+      - name: Instalar dependencias del frontend
+        if: steps.secreto.outputs.disponible == 'true'
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Instalar Chromium para Playwright
+        if: steps.secreto.outputs.disponible == 'true'
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Build del frontend
+        if: steps.secreto.outputs.disponible == 'true'
+        working-directory: frontend
+        run: pnpm build
+
+      - name: Tests e2e (Playwright)
+        if: steps.secreto.outputs.disponible == 'true'
+        working-directory: frontend
+        env:
+          TZ: America/Havana
+        run: pnpm test:e2e
+
+      - name: Log del backend
+        if: failure() && steps.secreto.outputs.disponible == 'true'
+        run: cat "$RUNNER_TEMP/backend.log" || true
+
+      - name: Subir el informe de Playwright
+        if: failure() && steps.secreto.outputs.disponible == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7

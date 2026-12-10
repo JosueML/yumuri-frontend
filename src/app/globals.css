@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/*
+ * Tokens de diseño del panel de Yumuri.
+ * Verde pino como color de marca (bosque del campamento), neutros cálidos
+ * y un color por estado de reserva.
+ */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-marca-50: #eef7f1;
+  --color-marca-100: #d6ecdd;
+  --color-marca-200: #afd8be;
+  --color-marca-300: #7fbd98;
+  --color-marca-400: #519d72;
+  --color-marca-500: #338157;
+  --color-marca-600: #246745;
+  --color-marca-700: #1d5238;
+  --color-marca-800: #19412e;
+  --color-marca-900: #123224;
+  --color-marca-950: #0a1f16;
+
+  --color-fondo: #f6f5f1;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-fondo);
+    color: var(--color-stone-900);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-marca-500);
+    outline-offset: 2px;
+  }
+
+  /* Los números de importes y fechas alinean mejor en tablas. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
