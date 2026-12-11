@@ -79,3 +79,66 @@ export async function iniciarSesion(page: Page, email: string, password: string)
   await page.getByLabel("Contraseña").fill(password);
   await page.getByRole("button", { name: "Entrar" }).click();
 }
+
+/* ---------------------------------------------------------------- datos */
+
+type Api = Awaited<ReturnType<typeof apiComoAdmin>>;
+
+export interface Catalogo {
+  habitaciones: Array<{ id: number; nombre: string; precioActual: number }>;
+  comidas: Record<"D" | "M" | "C", { id: number; nombre: string; precioActual: number }>;
+}
+
+/** Crea (si faltan) dos habitaciones y una comida de cada tipo para los tests. */
+export async function asegurarCatalogo(): Promise<Catalogo> {
+  const api = await apiComoAdmin();
+  const habitaciones = (await (await api.get("/habitaciones")).json()) as Catalogo["habitaciones"] & Array<{ activo: boolean }>;
+  const quiero = [
+    { nombre: "Cabaña E2E A", capacidadMax: 40, precioActual: 20, aireAcondicionado: true },
+    { nombre: "Cabaña E2E B", capacidadMax: 50, precioActual: 15 },
+  ];
+  const resultadoHab: Catalogo["habitaciones"] = [];
+  for (const h of quiero) {
+    let existente = habitaciones.find((x) => x.nombre === h.nombre);
+    if (!existente) existente = await (await api.post("/habitaciones", { data: { ...h, activo: true } })).json();
+    resultadoHab.push(existente!);
+  }
+  const comidas = (await (await api.get("/comidas")).json()) as Array<{ id: number; nombre: string; tipoMenu: "D" | "M" | "C"; precioActual: number }>;
+  const quieroComidas = [
+    { tipoMenu: "D" as const, nombre: "Desayuno E2E", precioActual: 3 },
+    { tipoMenu: "M" as const, nombre: "Merienda E2E", precioActual: 1.5 },
+    { tipoMenu: "C" as const, nombre: "Almuerzo E2E", precioActual: 5 },
+  ];
+  const resultadoCom = {} as Catalogo["comidas"];
+  for (const c of quieroComidas) {
+    let existente = comidas.find((x) => x.nombre === c.nombre);
+    if (!existente) existente = await (await api.post("/comidas", { data: { ...c, activo: true } })).json();
+    resultadoCom[c.tipoMenu] = existente!;
+  }
+  await api.dispose();
+  return { habitaciones: resultadoHab, comidas: resultadoCom };
+}
+
+/**
+ * Fechas lejanas y distintas en cada ejecución, para que los tests no choquen
+ * con reservas aprobadas de ejecuciones anteriores.
+ */
+const BASE_DIAS = 3650 + (Math.floor(Date.now() / 1000) % 20000);
+export function dia(desplazamiento: number): string {
+  const d = new Date(Date.UTC(2027, 0, 1));
+  d.setUTCDate(d.getUTCDate() + BASE_DIAS + desplazamiento);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Hoy en la zona del campamento. */
+export function hoyCampamento(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Havana" }).format(new Date());
+}
+
+export async function crearReservaApi(api: Api, datos: Record<string, unknown>) {
+  const res = await api.post("/reservaciones", {
+    data: { nombreContacto: "Contacto E2E", telefonoContacto: "+53 5000 0000", cantPersonas: 80, ...datos },
+  });
+  expect(res.ok(), `crear reserva: ${await res.text()}`).toBeTruthy();
+  return (await res.json()) as { id: number; nombreIglesia: string; fechaInicio: string; fechaFin: string };
+}
