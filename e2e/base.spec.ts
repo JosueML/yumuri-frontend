@@ -124,6 +124,7 @@ test("Mi perfil permite cambiar la contraseña", async ({ page }) => {
   await expect(page.getByText("Contraseña actualizada.")).toBeVisible();
 
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await expect(page).toHaveURL(/\/login\?motivo=salida/);
   await iniciarSesion(page, usuario.email, "perfil-nueva-12");
   await expect(page.getByRole("heading", { level: 1, name: "Hola, Perfil E2E" })).toBeVisible();
 
