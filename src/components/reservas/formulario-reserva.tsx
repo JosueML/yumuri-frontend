@@ -15,23 +15,15 @@ import {
   type ResultadoValidacion,
   type ValoresReserva,
 } from "@/lib/reservas/formulario";
-import {
-  NOMBRE_TIPO_MENU,
-  asignarATodosLosDias,
-  claveTurno,
-  diasDelPlan,
-  planDesdeReserva,
-  recortarPlan,
-  separarClave,
-  turnosDelPlan,
-} from "@/lib/reservas/plan-comidas";
+import { diasDelPlan, planDesdeReserva, recortarPlan, separarClave } from "@/lib/reservas/plan-comidas";
 import { Alerta, ErroresApi } from "../ui/alerta";
 import { Boton, BotonEnlace } from "../ui/boton";
-import { AreaTexto, Campo, Entrada, Selector } from "../ui/campo";
+import { AreaTexto, Campo, Entrada } from "../ui/campo";
 import { cn } from "../ui/cn";
 import { EstadoVacio } from "../ui/estado-vacio";
 import { IconoCalendario, IconoComidas, IconoHabitaciones } from "../ui/iconos";
 import { CabeceraTarjeta, Tarjeta } from "../ui/tarjeta";
+import { EditorPlanComidas, type OpcionComida } from "./editor-plan-comidas";
 
 interface Props {
   habitaciones: Habitacion[];
@@ -62,7 +54,6 @@ export function FormularioReserva({ habitaciones, comidas, hoy, reserva }: Props
   const lineasOriginales = reserva?.habitaciones.filter((l) => !habitaciones.some((h) => h.id === l.habitacionId)) ?? [];
 
   const dias = diasDelPlan(valores.fechaInicio, valores.fechaFin);
-  const turnos = turnosDelPlan(valores.plan);
   const noches = dias.length > 0 ? contarNoches(valores.fechaInicio, valores.fechaFin) : 0;
   const personas = Number(valores.cantPersonas) || 0;
 
@@ -88,16 +79,11 @@ export function FormularioReserva({ habitaciones, comidas, hoy, reserva }: Props
     actualizar({ [campo]: valor, plan: recorte.plan });
   }
 
-  function cambiarComida(clave: string, comidaId: number) {
-    const plan = { ...valores.plan };
-    if (comidaId) plan[clave] = comidaId;
-    else delete plan[clave];
-    actualizar({ plan });
-  }
-
-  function opcionesTurno(tipoMenu: TipoMenu, clave?: string) {
+  function opcionesTurno(tipoMenu: TipoMenu, clave?: string): OpcionComida[] {
     const conservada = clave ? planOriginal[clave] : undefined;
-    return comidas.filter((c) => c.tipoMenu === tipoMenu && (c.activo || c.id === conservada));
+    return comidas
+      .filter((c) => c.tipoMenu === tipoMenu && (c.activo || c.id === conservada))
+      .map((c) => ({ id: c.id, nombre: c.nombre, precio: c.precioActual, inactiva: !c.activo }));
   }
 
   // Estimación del total: lo que ya estaba conserva su precio; lo nuevo, el vigente.
@@ -273,71 +259,15 @@ export function FormularioReserva({ habitaciones, comidas, hoy, reserva }: Props
           ) : comidas.filter((c) => c.activo).length === 0 && Object.keys(valores.plan).length === 0 ? (
             <EstadoVacio icono={<IconoComidas />} titulo="No hay comidas activas" descripcion="Un administrador puede darlas de alta en Comidas." className="py-8" />
           ) : (
-            <div className="space-y-4 p-4 sm:p-5">
-              <details className="rounded-lg bg-stone-50 p-3 text-sm ring-1 ring-stone-200 ring-inset">
-                <summary className="cursor-pointer font-medium text-stone-800">Rellenar un turno en todos los días</summary>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {turnos.map((t) => (
-                    <label key={`${t.tipoMenu}${t.ordenDia}`} className="space-y-1">
-                      <span className="block text-xs font-medium text-stone-600">{t.nombre}</span>
-                      <Selector
-                        aria-label={`${t.nombre} en todos los días`}
-                        defaultValue=""
-                        onChange={(e) => {
-                          if (e.target.value === "") return;
-                          actualizar({ plan: asignarATodosLosDias(valores.plan, dias, t, Number(e.target.value) || null) });
-                          e.target.value = "";
-                        }}
-                      >
-                        <option value="">Elegir…</option>
-                        <option value="0">Quitar en todos los días</option>
-                        {opcionesTurno(t.tipoMenu).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-                      </Selector>
-                    </label>
-                  ))}
-                </div>
-              </details>
-
-              <ol className="space-y-3">
-                {dias.map((dia) => {
-                  const servidas = turnos.filter((t) => valores.plan[claveTurno(dia, t.tipoMenu, t.ordenDia)]).length;
-                  return (
-                    <li key={dia} className="rounded-lg ring-1 ring-stone-200 ring-inset">
-                      <div className="flex items-center justify-between border-b border-stone-100 px-3 py-2">
-                        <p className="text-sm font-medium text-stone-900 capitalize">
-                          {formatearDiaSemana(dia)}
-                          {dia === valores.fechaInicio && <span className="ml-2 text-xs font-normal text-stone-500">Entrada</span>}
-                          {dia === valores.fechaFin && <span className="ml-2 text-xs font-normal text-stone-500">Salida</span>}
-                        </p>
-                        <span className="text-xs text-stone-500">{plural(servidas, "comida")}</span>
-                      </div>
-                      <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {turnos.map((t) => {
-                          const clave = claveTurno(dia, t.tipoMenu, t.ordenDia);
-                          return (
-                            <label key={clave} className="space-y-1">
-                              <span className="block text-xs font-medium text-stone-600">{t.nombre}</span>
-                              <Selector
-                                value={valores.plan[clave] ?? ""}
-                                onChange={(e) => cambiarComida(clave, Number(e.target.value))}
-                                aria-label={`${t.nombre} del ${dia}`}
-                                className={valores.plan[clave] ? "ring-marca-300" : "text-stone-500"}
-                              >
-                                <option value="">Sin {NOMBRE_TIPO_MENU[t.tipoMenu].toLowerCase()}</option>
-                                {opcionesTurno(t.tipoMenu, clave).map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.nombre} · {formatearDinero(c.precioActual)}{!c.activo ? " (inactiva)" : ""}
-                                  </option>
-                                ))}
-                              </Selector>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+            <div className="p-4 sm:p-5">
+              <EditorPlanComidas
+                dias={dias}
+                fechaInicio={valores.fechaInicio}
+                fechaFin={valores.fechaFin}
+                plan={valores.plan}
+                opciones={opcionesTurno}
+                onCambiar={(plan) => actualizar({ plan })}
+              />
             </div>
           )}
         </Tarjeta>

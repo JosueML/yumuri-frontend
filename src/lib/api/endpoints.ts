@@ -1,10 +1,15 @@
 import type { ClienteApi } from "./cliente";
 import type {
+  CalendarioPublico,
   CambioHistorial,
   CambioPrecio,
+  CatalogoPublico,
+  ConfiguracionPublica,
   Comida,
   DatosReserva,
+  DatosSolicitudPublica,
   DecisionPrecio,
+  DisponibilidadPublica,
   EntidadHistorial,
   Habitacion,
   OpcionPrecio,
@@ -13,6 +18,7 @@ import type {
   ReservaAfectada,
   RespuestaAprobar,
   RespuestaLogin,
+  RespuestaSolicitudPublica,
   ResumenReserva,
   Rol,
   TipoMenu,
@@ -140,4 +146,15 @@ export const historialApi = {
 
 export const auditoriaApi = {
   listar: (c: ClienteApi) => c.get<RegistroAuditoria[]>("/auditoria"),
+};
+
+/** Endpoints públicos: sin sesión (ver ENDPOINTS.md, sección 9). */
+export const publicoApi = {
+  configuracion: (c: ClienteApi) => c.get<ConfiguracionPublica>("/publico/configuracion"),
+  catalogo: (c: ClienteApi) => c.get<CatalogoPublico>("/publico/catalogo"),
+  disponibilidad: (c: ClienteApi, fechaInicio: string, fechaFin: string) =>
+    c.get<DisponibilidadPublica>("/publico/disponibilidad", { fechaInicio, fechaFin }),
+  calendario: (c: ClienteApi, mes: string) => c.get<CalendarioPublico>("/publico/calendario", { mes }),
+  solicitar: (c: ClienteApi, datos: DatosSolicitudPublica) =>
+    c.post<RespuestaSolicitudPublica>("/publico/solicitudes", datos),
 };

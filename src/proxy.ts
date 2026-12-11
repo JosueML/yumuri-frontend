@@ -7,9 +7,18 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 const COOKIE_SESION = "yumuri_sesion";
 
+/** Páginas públicas (solicitud y disponibilidad): no piden sesión. */
+const RUTAS_PUBLICAS = ["/solicitar", "/disponibilidad"];
+
+export function esRutaPublica(pathname: string): boolean {
+  return RUTAS_PUBLICAS.some((r) => pathname === r || pathname.startsWith(`${r}/`));
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const tieneSesion = request.cookies.has(COOKIE_SESION);
+
+  if (esRutaPublica(pathname)) return NextResponse.next();
 
   if (pathname === "/login") {
     return tieneSesion
