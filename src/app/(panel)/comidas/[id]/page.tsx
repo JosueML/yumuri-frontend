@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EliminarElemento } from "@/components/catalogo/eliminar-elemento";
+import { EliminarElemento } from "@/components/ui/eliminar-elemento";
 import { FormularioComida } from "@/components/catalogo/formulario-comida";
 import { HistorialPrecios } from "@/components/catalogo/historial-precios";
 import { CodigoComida, InsigniaInactiva } from "@/components/catalogo/insignias";
