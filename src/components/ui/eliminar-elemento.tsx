@@ -3,14 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { Resultado } from "@/lib/resultado";
-import { ErroresApi } from "../ui/alerta";
-import { Boton } from "../ui/boton";
-import { Dialogo } from "../ui/dialogo";
-import { IconoPapelera } from "../ui/iconos";
+import { ErroresApi } from "./alerta";
+import { Boton } from "./boton";
+import { Dialogo } from "./dialogo";
+import { IconoPapelera } from "./iconos";
 
 /**
- * Eliminar un elemento del catálogo. La API lo impide si está en reservas
- * abiertas y explica en cuáles; ese mensaje se muestra tal cual.
+ * Eliminar un elemento (catálogo, usuarios). Si la API lo impide (p. ej. está
+ * en reservas abiertas o es el último admin), su mensaje se muestra tal cual.
  */
 export function EliminarElemento({
   id,
@@ -18,10 +18,13 @@ export function EliminarElemento({
   tipo,
   accion,
   volverA,
+  descripcion,
 }: {
+  /** Explicación del diálogo; por defecto, la del catálogo. */
+  descripcion?: React.ReactNode;
   id: number;
   nombre: string;
-  /** "la comida" / "la habitación". */
+  /** "la comida", "la habitación", "el usuario"… */
   tipo: string;
   accion: (id: number) => Promise<Resultado<{ deleted: boolean }>>;
   volverA: string;
@@ -58,7 +61,7 @@ export function EliminarElemento({
         ancho="sm"
         titulo={`¿Eliminar ${tipo}?`}
         descripcion={
-          <>
+          descripcion ?? <>
             <strong className="font-semibold text-stone-800">{nombre}</strong> dejará de ofrecerse. Las reservas
             pasadas y el historial la conservan. Si solo quieres dejar de ofrecerla por un tiempo, desactívala.
           </>

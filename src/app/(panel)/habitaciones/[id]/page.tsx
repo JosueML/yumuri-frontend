@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { DatosSoloLectura } from "@/components/catalogo/datos-solo-lectura";
-import { EliminarElemento } from "@/components/catalogo/eliminar-elemento";
+import { EliminarElemento } from "@/components/ui/eliminar-elemento";
 import { FormularioHabitacion } from "@/components/catalogo/formulario-habitacion";
 import { HistorialPrecios } from "@/components/catalogo/historial-precios";
 import { InsigniaInactiva } from "@/components/catalogo/insignias";

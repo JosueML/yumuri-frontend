@@ -1,6 +1,7 @@
+import Link from "next/link";
 import type { CambioHistorial } from "@/lib/api/tipos";
 import { formatearFechaHora } from "@/lib/formato";
-import { NOMBRE_ACCION, NOMBRE_ENTIDAD, cambiosLegibles, resumenLinea } from "@/lib/historial";
+import { NOMBRE_ACCION, NOMBRE_ENTIDAD, cambiosLegibles, enlaceCambio, resumenLinea } from "@/lib/historial";
 import { cn } from "../ui/cn";
 
 const COLOR_ACCION = {
@@ -14,10 +15,13 @@ const COLOR_ACCION = {
 export function ListaCambios({
   cambios,
   mostrarEntidad = true,
+  enlazar = false,
   visibles = 10,
 }: {
   cambios: CambioHistorial[];
   mostrarEntidad?: boolean;
+  /** Enlaza cada cambio con la página de lo afectado (historial general). */
+  enlazar?: boolean;
   /** Cuántos se muestran antes de «Ver más». */
   visibles?: number;
 }) {
@@ -25,25 +29,27 @@ export function ListaCambios({
   const resto = cambios.slice(visibles);
   return (
     <>
-      <Linea cambios={primeros} mostrarEntidad={mostrarEntidad} />
+      <Linea cambios={primeros} mostrarEntidad={mostrarEntidad} enlazar={enlazar} />
       {resto.length > 0 && (
         <details className="group mt-5">
           <summary className="cursor-pointer text-sm font-medium text-marca-700 hover:underline group-open:mb-5">
             Ver {resto.length} {resto.length === 1 ? "cambio anterior" : "cambios anteriores"}
           </summary>
-          <Linea cambios={resto} mostrarEntidad={mostrarEntidad} />
+          <Linea cambios={resto} mostrarEntidad={mostrarEntidad} enlazar={enlazar} />
         </details>
       )}
     </>
   );
 }
 
-function Linea({ cambios, mostrarEntidad }: { cambios: CambioHistorial[]; mostrarEntidad: boolean }) {
+function Linea({ cambios, mostrarEntidad, enlazar }: { cambios: CambioHistorial[]; mostrarEntidad: boolean; enlazar: boolean }) {
   return (
     <ol className="relative space-y-5 border-l border-stone-200 pl-5">
       {cambios.map((c) => {
         const resumen = resumenLinea(c);
         const detalle = resumen ? [] : cambiosLegibles(c);
+        const enlace = enlazar ? enlaceCambio(c) : null;
+        const entidad = `${NOMBRE_ENTIDAD[c.entidad] ?? c.entidad} #${c.entidadId}`;
         return (
           <li key={c.id} className="relative">
             <span aria-hidden className={cn("absolute top-1.5 -left-[25.5px] size-2.5 rounded-full ring-4 ring-white", COLOR_ACCION[c.accion] ?? "bg-stone-400")} />
@@ -53,7 +59,16 @@ function Linea({ cambios, mostrarEntidad }: { cambios: CambioHistorial[]; mostra
                 {mostrarEntidad && (
                   <span className="font-normal text-stone-600">
                     {" · "}
-                    {NOMBRE_ENTIDAD[c.entidad] ?? c.entidad} #{c.entidadId}
+                    {enlace ? (
+                      <Link href={enlace} className="text-marca-700 underline-offset-2 hover:underline">
+                        {entidad}
+                      </Link>
+                    ) : (
+                      entidad
+                    )}
+                    {enlazar && c.reservacionId && c.entidad !== "reservacion" && (
+                      <span className="text-stone-500"> de la reserva #{c.reservacionId}</span>
+                    )}
                   </span>
                 )}
               </p>
