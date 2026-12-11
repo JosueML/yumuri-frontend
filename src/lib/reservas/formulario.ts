@@ -62,8 +62,7 @@ const esquemaDatos = z.object({
   cantPersonas: z
     .string()
     .trim()
-    .refine((v) => /^\d+$/.test(v), "Escribe un número entero de personas")
-    .refine((v) => Number(v) >= PERSONAS_MIN, `El mínimo es de ${PERSONAS_MIN} personas`),
+    .refine((v) => /^\d+$/.test(v), "Escribe un número entero de personas"),
   observaciones: z.string(),
 });
 
@@ -74,6 +73,10 @@ export interface ContextoValidacion {
   fechaInicioOriginal?: string;
   /** Al editar: el plan que ya tenía la reserva (se conserva aunque haya comidas inactivas). */
   planOriginal?: PlanComidas;
+  /** Mínimo de personas; por defecto, PERSONAS_MIN (en el público lo dice la configuración). */
+  personasMinimas?: number;
+  /** Máximo de personas por reserva, o null/undefined si no hay límite. */
+  personasMaximas?: number | null;
 }
 
 export interface ResultadoValidacion {
@@ -88,6 +91,14 @@ export function validarReserva(v: ValoresReserva, ctx: ContextoValidacion): Resu
     for (const issue of r.error.issues) {
       const campo = issue.path[0] as keyof ValoresReserva;
       erroresCampo[campo] ??= issue.message;
+    }
+  }
+  if (!erroresCampo.cantPersonas) {
+    const personas = Number(v.cantPersonas.trim());
+    const minimo = ctx.personasMinimas ?? PERSONAS_MIN;
+    if (personas < minimo) erroresCampo.cantPersonas = `El mínimo es de ${minimo} personas`;
+    else if (ctx.personasMaximas && personas > ctx.personasMaximas) {
+      erroresCampo.cantPersonas = `El máximo es de ${ctx.personasMaximas} personas por reserva`;
     }
   }
   if (!erroresCampo.fechaInicio && !erroresCampo.fechaFin) {

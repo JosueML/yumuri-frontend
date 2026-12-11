@@ -17,6 +17,24 @@ El navegador **nunca** llama a la API directamente ni ve el token:
    `Authorization: Bearer <token>`. Por eso no hace falta configurar CORS en la API.
 4. Si la API responde `401` (token caducado o usuario eliminado), se borra la cookie y se vuelve al login.
 
+## Páginas públicas (sin sesión)
+
+Fuera del panel, para que las iglesias soliciten reserva sin cuenta. Usan los endpoints `/publico/*` de la API
+(sección 9 de `ENDPOINTS.md`):
+
+- **`/solicitar`:** formulario con las habitaciones y comidas activas (`GET /publico/catalogo`) que envía a
+  `POST /publico/solicitudes`. Incluye el campo trampa oculto `sitioWeb` (debe ir vacío; si un robot lo rellena, la
+  API responde como si aceptara pero no guarda nada) y admite `captchaToken` cuando la API active un CAPTCHA
+  (hoy hay widget para Turnstile, que necesitará que la configuración exponga la clave pública). Acepta
+  `?entrada=YYYY-MM-DD&salida=YYYY-MM-DD` para llegar con las fechas puestas.
+- **`/disponibilidad`:** consulta de un rango (`GET /publico/disponibilidad`) y calendario mensual de días ocupados
+  (`GET /publico/calendario?mes=YYYY-MM`).
+
+Qué se muestra lo decide `GET /publico/configuracion`: el nombre, la dirección, el teléfono y el email del campamento
+(nunca están escritos en el código), si las solicitudes y la disponibilidad están habilitadas, si los precios son
+públicos, el mínimo y el máximo de personas y la regla de coincidencias. La configuración se guarda un minuto en el
+servidor de Next para no gastar el límite de consultas por IP de la API.
+
 ## Requisitos
 
 - Node.js 22 y pnpm 10 (`corepack enable` instala la versión fijada en `package.json`).
@@ -117,6 +135,13 @@ job de e2e funcione hay que crear el secreto **`BACKEND_REPO_TOKEN`**:
    `BACKEND_REPO_TOKEN` y el token como valor.
 
 Sin el secreto, el job de e2e no falla: se salta y deja un aviso en el resumen de la ejecución.
+
+### Variable opcional: `BACKEND_REF`
+
+Por defecto el e2e usa la rama `master` del backend. Para probar contra otra rama (por ejemplo, la de los endpoints
+públicos mientras su PR no esté fusionado), crea en *Settings → Secrets and variables → Actions → Variables* la
+variable **`BACKEND_REF`** con el nombre de la rama. Si la API no tiene los endpoints `/publico`, los tests de las
+páginas públicas se saltan.
 
 ## Estructura
 

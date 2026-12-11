@@ -199,3 +199,86 @@ export interface CambioPrecio {
   actorEmail: string | null;
   motivo: string | null;
 }
+
+/* ------------------------------------------------ endpoints públicos */
+
+export type ModoCoincidencias = "permitir" | "bloquear_aprobadas" | "bloquear_todas";
+
+export interface ConfiguracionPublica {
+  campamento: {
+    nombre: string;
+    direccion: string | null;
+    telefono: string | null;
+    email: string | null;
+  };
+  personasMinimas: number;
+  capacidadMaximaTotal: number | null;
+  solicitudPublicaHabilitada: boolean;
+  disponibilidadPublica: boolean;
+  preciosPublicos: boolean;
+  coincidencias: { modo: ModoCoincidencias; descripcion: string };
+  /** `clavePublica` aún no existe en la API; se usará cuando se integre un proveedor. */
+  captcha: { activo: boolean; proveedor: string | null; clavePublica?: string | null };
+  maxDiasConsulta: number;
+}
+
+export interface HabitacionPublica {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  capacidadMax: number;
+  aireAcondicionado: boolean;
+  /** Solo si los precios son públicos. */
+  precioNoche?: number;
+}
+
+export interface ComidaPublica {
+  id: number;
+  tipoMenu: TipoMenu;
+  numeroItem: number;
+  nombre: string;
+  descripcion: string | null;
+  precioPersona?: number;
+}
+
+export interface CatalogoPublico {
+  preciosPublicos: boolean;
+  habitaciones: HabitacionPublica[];
+  comidas: ComidaPublica[];
+}
+
+export interface DisponibilidadPublica {
+  fechaInicio: string;
+  fechaFin: string;
+  disponible: boolean;
+  diasOcupados: string[];
+  /** Solo con la regla `bloquear_todas`. */
+  diasConSolicitudes?: string[];
+  regla: ModoCoincidencias;
+  descripcionRegla: string;
+}
+
+export interface CalendarioPublico {
+  mes: string;
+  diasOcupados: string[];
+  diasConSolicitudes?: string[];
+  regla: ModoCoincidencias;
+  descripcionRegla: string;
+}
+
+export interface DatosSolicitudPublica extends DatosReserva {
+  /** Campo trampa: debe llegar vacío. */
+  sitioWeb: string;
+  captchaToken?: string | null;
+}
+
+export interface RespuestaSolicitudPublica {
+  codigo: string;
+  fechaInicio: string;
+  fechaFin: string;
+  cantPersonas: number;
+  estado: string;
+  mensaje: string;
+  costosEstimados?: { noches: number; habitaciones: number; comidas: number; total: number };
+  disponibilidad?: { fechasLibres: boolean; aviso: string };
+}

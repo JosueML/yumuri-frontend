@@ -29,6 +29,16 @@ describe("validarReserva", () => {
     });
   });
 
+  it("usa el mínimo y el máximo de personas del contexto (configuración pública)", () => {
+    const publico = { ...ctx, personasMinimas: 20, personasMaximas: 150 };
+    expect(esValida(validarReserva({ ...validos, cantPersonas: "20" }, publico))).toBe(true);
+    expect(validarReserva({ ...validos, cantPersonas: "19" }, publico).erroresCampo.cantPersonas).toBe("El mínimo es de 20 personas");
+    expect(validarReserva({ ...validos, cantPersonas: "151" }, publico).erroresCampo.cantPersonas).toBe(
+      "El máximo es de 150 personas por reserva",
+    );
+    expect(esValida(validarReserva({ ...validos, cantPersonas: "5000" }, { ...publico, personasMaximas: null }))).toBe(true);
+  });
+
   it("exige salida posterior a la entrada y sin fechas pasadas", () => {
     expect(validarReserva({ ...validos, fechaFin: "2027-02-10" }, ctx).erroresCampo.fechaFin).toBe(
       "La salida debe ser posterior a la entrada",
