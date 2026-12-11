@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NavegacionPublica } from "@/components/publico/navegacion-publica";
 import { IconoCorreo, IconoHoja, IconoTelefono } from "@/components/ui/iconos";
+import { accesosPublicos } from "@/lib/publico/accesos";
 import { configuracionPublica } from "@/lib/publico/servidor";
 
 /** Nombre y contacto del campamento salen siempre de GET /publico/configuracion. */
@@ -32,14 +33,7 @@ export default async function LayoutPublico({ children }: LayoutProps<"/">) {
               <span className="block text-xs text-marca-300">Reservas para grupos</span>
             </span>
           </Link>
-          {config && (
-            <NavegacionPublica
-              enlaces={[
-                ...(config.solicitudPublicaHabilitada ? [{ href: "/solicitar", texto: "Solicitar reserva" }] : []),
-                ...(config.disponibilidadPublica ? [{ href: "/disponibilidad", texto: "Disponibilidad" }] : []),
-              ]}
-            />
-          )}
+          <NavegacionPublica enlaces={accesosPublicos(config)} />
         </div>
       </header>
 

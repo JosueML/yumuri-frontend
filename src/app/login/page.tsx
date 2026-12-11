@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { AccesosIglesias } from "@/components/publico/accesos-iglesias";
 import { Alerta } from "@/components/ui/alerta";
 import { IconoHoja } from "@/components/ui/iconos";
 import { destinoSeguro } from "@/lib/destino";
+import { accesosPublicos } from "@/lib/publico/accesos";
+import { configuracionPublica } from "@/lib/publico/servidor";
 import { FormularioLogin } from "./formulario-login";
 
 export const metadata: Metadata = { title: "Iniciar sesión" };
@@ -17,6 +20,9 @@ const AVISOS: Record<string, { tipo: "aviso" | "exito"; texto: string }> = {
 export default async function PaginaLogin({ searchParams }: PageProps<"/login">) {
   const { motivo, next } = await searchParams;
   const aviso = typeof motivo === "string" ? AVISOS[motivo] : undefined;
+  // Si la API no responde, `configuracionPublica` devuelve null y no se ofrecen
+  // los accesos públicos (igual que la navegación del layout público).
+  const accesos = accesosPublicos(await configuracionPublica());
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
@@ -40,7 +46,9 @@ export default async function PaginaLogin({ searchParams }: PageProps<"/login">)
               Panel para el equipo: solicitudes de las iglesias, calendario de ocupación y catálogo.
             </p>
           </div>
-          <p className="text-sm text-marca-300">Acceso solo para personal autorizado.</p>
+          <p className="text-sm text-marca-300">
+            El inicio de sesión es solo para el personal del campamento. Las iglesias solicitan su reserva sin cuenta.
+          </p>
         </div>
       </div>
 
@@ -59,6 +67,7 @@ export default async function PaginaLogin({ searchParams }: PageProps<"/login">)
           </div>
           {aviso && <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>}
           <FormularioLogin siguiente={destinoSeguro(next)} />
+          <AccesosIglesias accesos={accesos} />
         </div>
       </main>
     </div>

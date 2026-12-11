@@ -45,6 +45,32 @@ test("muestra el nombre y el contacto del campamento desde la configuración, si
   await expect(page.getByRole("link", { name: "Acceso del personal" })).toHaveAttribute("href", "/login");
 });
 
+test("el login y la raíz enlazan a las páginas públicas, que cargan sin sesión", async ({ page }) => {
+  // La raíz sin sesión lleva al login, que muestra los accesos para iglesias.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByText("El inicio de sesión es solo para el personal del campamento")).toBeAttached();
+
+  const solicitar = page.getByRole("link", { name: "¿Eres de una iglesia? Solicita una reserva" });
+  const disponibilidad = page.getByRole("link", { name: "Ver fechas disponibles" });
+  await expect(solicitar).toHaveCount(config!.solicitudPublicaHabilitada ? 1 : 0);
+  await expect(disponibilidad).toHaveCount(config!.disponibilidadPublica ? 1 : 0);
+
+  if (config!.solicitudPublicaHabilitada) {
+    await solicitar.click();
+    await expect(page).toHaveURL(/\/solicitar$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Solicitar una reserva" })).toBeVisible();
+    // Enlace de vuelta al login desde el layout público.
+    await page.getByRole("link", { name: "Acceso del personal" }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  }
+  if (config!.disponibilidadPublica) {
+    await page.getByRole("link", { name: "Ver fechas disponibles" }).click();
+    await expect(page).toHaveURL(/\/disponibilidad$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Disponibilidad" })).toBeVisible();
+  }
+});
+
 test("envía una solicitud con habitaciones y comidas del catálogo", async ({ page }) => {
   test.skip(!config!.solicitudPublicaHabilitada, "Solicitudes públicas desactivadas en la API");
   const iglesia = `Iglesia Pública ${S}`;
