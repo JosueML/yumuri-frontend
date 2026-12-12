@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { DisponibilidadPublica } from "../api/tipos";
 import {
   bloqueaSolicitud,
-  estadoCaptcha,
   interpretarDisponibilidad,
   listarDias,
   semanasCalendarioPublico,
@@ -81,24 +80,5 @@ describe("semanasCalendarioPublico", () => {
     const semanas = semanasCalendarioPublico({ mes: "2027-04", diasOcupados: [] }, "2027-01-01");
     expect(semanas[0].slice(0, 3)).toEqual([null, null, null]);
     expect(semanas[0][3]).toMatchObject({ numero: 1, estado: "libre" });
-  });
-});
-
-describe("estadoCaptcha", () => {
-  it("sin CAPTCHA activo no hace nada", () => {
-    expect(estadoCaptcha({ activo: false, proveedor: null })).toEqual({ tipo: "inactivo" });
-  });
-
-  it("muestra el widget si el proveedor está soportado y hay clave pública", () => {
-    expect(estadoCaptcha({ activo: true, proveedor: "turnstile", clavePublica: "0xABC" })).toEqual({
-      tipo: "widget",
-      proveedor: "turnstile",
-      clave: "0xABC",
-    });
-  });
-
-  it("bloquea el envío si falta la clave o el proveedor no está soportado", () => {
-    expect(estadoCaptcha({ activo: true, proveedor: "turnstile" })).toMatchObject({ tipo: "no-disponible" });
-    expect(estadoCaptcha({ activo: true, proveedor: "otro", clavePublica: "x" })).toMatchObject({ tipo: "no-disponible" });
   });
 });

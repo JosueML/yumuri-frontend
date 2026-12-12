@@ -11,7 +11,7 @@ import type {
 } from "@/lib/api/tipos";
 import { noches as contarNoches } from "@/lib/fechas";
 import { formatearDiaSemana, formatearDinero, plural } from "@/lib/formato";
-import { estadoCaptcha } from "@/lib/publico/disponibilidad";
+import { bloqueoPorCaptcha, estadoCaptcha, trasEnvioFallido } from "@/lib/publico/captcha";
 import { esValida, validarReserva, VALORES_VACIOS, type ResultadoValidacion, type ValoresReserva } from "@/lib/reservas/formulario";
 import { diasDelPlan, recortarPlan } from "@/lib/reservas/plan-comidas";
 import { EditorPlanComidas, type OpcionComida } from "../reservas/editor-plan-comidas";
@@ -34,10 +34,11 @@ interface Props {
   inicial?: { fechaInicio?: string; fechaFin?: string };
 }
 
-type ErrorEnvio = { status: number; mensajes: string[] };
+type ErrorEnvio = { status: number; mensajes: string[]; captcha?: boolean };
 
 /** Mensajes para los errores que no son de validación. */
-function tituloError(status: number): string {
+function tituloError({ status, captcha }: ErrorEnvio): string {
+  if (captcha) return "Vuelve a completar la verificación";
   switch (status) {
     case 409:
       return "Las fechas elegidas no están disponibles";
@@ -68,6 +69,8 @@ export function FormularioSolicitud({ config, catalogo, hoy, inicial }: Props) {
   const [avisoRecorte, setAvisoRecorte] = useState<string | null>(null);
   const [respuesta, setRespuesta] = useState<RespuestaSolicitudPublica | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  /** Cambia para montar de nuevo el widget (los tokens son de un solo uso). */
+  const [reinicioCaptcha, setReinicioCaptcha] = useState(0);
   const [enviando, iniciar] = useTransition();
   const trampa = useRef<HTMLInputElement>(null);
   const captcha = estadoCaptcha(config.captcha);
@@ -157,8 +160,9 @@ export function FormularioSolicitud({ config, catalogo, hoy, inicial }: Props) {
       requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid=true], [data-error-plan]")?.focus());
       return;
     }
-    if (captcha.tipo === "widget" && !captchaToken) {
-      setError({ status: 400, mensajes: ["Completa la verificación antes de enviar."] });
+    const bloqueo = bloqueoPorCaptcha(captcha, captchaToken);
+    if (bloqueo) {
+      setError({ status: 400, mensajes: [bloqueo], captcha: true });
       return;
     }
     iniciar(async () => {
@@ -166,12 +170,18 @@ export function FormularioSolicitud({ config, catalogo, hoy, inicial }: Props) {
       if (r.ok) {
         setRespuesta(r.datos);
       } else {
+        const fallo = trasEnvioFallido(captcha, r.status, r.mensajes);
+        if (fallo.reiniciar) {
+          setCaptchaToken(null);
+          setReinicioCaptcha((n) => n + 1);
+        }
         setError({
           status: r.status,
+          captcha: fallo.esCaptcha,
           mensajes:
             r.status === 429
               ? ["Has enviado varias solicitudes en poco tiempo. Espera un rato y vuelve a intentarlo, o contacta con el campamento."]
-              : r.mensajes,
+              : fallo.mensajes,
         });
       }
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -188,6 +198,7 @@ export function FormularioSolicitud({ config, catalogo, hoy, inicial }: Props) {
           setValores(vacios);
           setValidacion(null);
           setCaptchaToken(null);
+          setReinicioCaptcha((n) => n + 1);
         }}
       />
     );
@@ -199,7 +210,7 @@ export function FormularioSolicitud({ config, catalogo, hoy, inicial }: Props) {
   return (
     <form onSubmit={enviar} noValidate className="grid items-start gap-6 lg:grid-cols-3" aria-label="Solicitud de reserva">
       <div className="space-y-6 lg:col-span-2">
-        {error && <ErroresApi mensajes={error.mensajes} titulo={tituloError(error.status)} />}
+        {error && <ErroresApi mensajes={error.mensajes} titulo={tituloError(error)} />}
         {validacion && !esValida(validacion) && (
           <Alerta tipo="error" titulo="Revisa los campos marcados">
             Hay datos que faltan o no son válidos.
@@ -381,7 +392,7 @@ export function FormularioSolicitud({ config, catalogo, hoy, inicial }: Props) {
               <label htmlFor="sitioWeb">Sitio web (déjalo vacío)</label>
               <input ref={trampa} id="sitioWeb" name="sitioWeb" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
             </div>
-            <WidgetCaptcha estado={captcha} onToken={setCaptchaToken} />
+            <WidgetCaptcha key={reinicioCaptcha} estado={captcha} onToken={setCaptchaToken} />
           </div>
         </Tarjeta>
       </div>

@@ -204,6 +204,9 @@ export interface CambioPrecio {
 
 export type ModoCoincidencias = "permitir" | "bloquear_aprobadas" | "bloquear_todas";
 
+/** Proveedores de CAPTCHA que admite la API. */
+export type ProveedorCaptcha = "turnstile" | "recaptcha" | "hcaptcha";
+
 export interface ConfiguracionPublica {
   campamento: {
     nombre: string;
@@ -217,8 +220,11 @@ export interface ConfiguracionPublica {
   disponibilidadPublica: boolean;
   preciosPublicos: boolean;
   coincidencias: { modo: ModoCoincidencias; descripcion: string };
-  /** `clavePublica` aún no existe en la API; se usará cuando se integre un proveedor. */
-  captcha: { activo: boolean; proveedor: string | null; clavePublica?: string | null };
+  /**
+   * CAPTCHA de la solicitud pública. `proveedor` se tipa como `string` por si la
+   * API añade uno que este frontend aún no conoce: el formulario lo trata como no disponible.
+   */
+  captcha: { activo: boolean; proveedor: ProveedorCaptcha | (string & {}) | null; clavePublica: string | null };
   maxDiasConsulta: number;
 }
 

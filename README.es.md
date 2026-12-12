@@ -26,8 +26,8 @@ Fuera del panel, para que las iglesias soliciten reserva sin cuenta. Usan los en
 
 - **`/solicitar`:** formulario con las habitaciones y comidas activas (`GET /publico/catalogo`) que envía a
   `POST /publico/solicitudes`. Incluye el campo trampa oculto `sitioWeb` (debe ir vacío; si un robot lo rellena, la
-  API responde como si aceptara pero no guarda nada) y admite `captchaToken` cuando la API active un CAPTCHA
-  (hoy hay widget para Turnstile, que necesitará que la configuración exponga la clave pública). Acepta
+  API responde como si aceptara pero no guarda nada) y envía `captchaToken` cuando la API activa un CAPTCHA
+  (ver más abajo). Acepta
   `?entrada=YYYY-MM-DD&salida=YYYY-MM-DD` para llegar con las fechas puestas.
 - **`/disponibilidad`:** consulta de un rango (`GET /publico/disponibilidad`) y calendario mensual de días ocupados
   (`GET /publico/calendario?mes=YYYY-MM`).
@@ -36,6 +36,24 @@ Qué se muestra lo decide `GET /publico/configuracion`: el nombre, la dirección
 (nunca están escritos en el código), si las solicitudes y la disponibilidad están habilitadas, si los precios son
 públicos, el mínimo y el máximo de personas y la regla de coincidencias. La configuración se guarda un minuto en el
 servidor de Next para no gastar el límite de consultas por IP de la API.
+
+### CAPTCHA del formulario
+
+`GET /publico/configuracion` devuelve `captcha: { activo, proveedor, clavePublica }`. El formulario admite
+**Cloudflare Turnstile**, **Google reCAPTCHA v2 (casilla)** y **hCaptcha** (`proveedor`: `turnstile`, `recaptcha` o
+`hcaptcha`):
+
+- Con `activo: false` no cambia nada: ni widget ni scripts de terceros.
+- Con `activo: true` se carga el script oficial del proveedor solo en `/solicitar` y su token se envía a
+  `POST /publico/solicitudes` como `captchaToken`.
+- Si `activo` es `true` pero falta `clavePublica` (o el proveedor es desconocido), el formulario muestra un aviso y
+  no deja enviar.
+- Si la API rechaza el token (`400`), el widget se reinicia y se pide completarlo de nuevo. Los tokens son de un solo
+  uso, así que también se reinicia tras cualquier otro error al que la API haya respondido.
+
+Hoy la app no envía Content-Security-Policy. Si se añade una (en `next.config.ts` o en el proxy), hay que permitir los
+dominios del proveedor en `script-src`, `frame-src` y `connect-src`: `challenges.cloudflare.com` (Turnstile),
+`www.google.com` y `www.gstatic.com` (reCAPTCHA), y `hcaptcha.com` y `*.hcaptcha.com` (hCaptcha).
 
 ## Requisitos
 

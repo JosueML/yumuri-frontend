@@ -14,12 +14,31 @@ public page, and the camp staff manage requests, the calendar and the catalog fr
 - **Public pages, no account needed:**
   - `/solicitar`: booking request form with the active rooms and meals. Accepts
     `?entrada=YYYY-MM-DD&salida=YYYY-MM-DD` to prefill the dates.
+  - Optional CAPTCHA on `/solicitar`, configured in the API (see below).
   - `/disponibilidad`: check a date range and a monthly calendar of booked days.
   - The login page links to both.
 - **Staff panel:** dashboard, reservations (create, edit, approve with conflict resolution, reject, cancel,
   finish, history), occupancy calendar, rooms and meals with price-change decisions, users, change history, audit
   log and profile, according to each user's role.
 - **Camp details** (name, address, phone, email) and public options all come from the API. Nothing is hard-coded.
+
+## CAPTCHA on the public form
+
+`GET /publico/configuracion` returns `captcha: { activo, proveedor, clavePublica }`. The form supports
+**Cloudflare Turnstile**, **Google reCAPTCHA v2 (checkbox)** and **hCaptcha** (`proveedor`: `turnstile`, `recaptcha`
+or `hcaptcha`):
+
+- With `activo: false` nothing changes: no widget and no third-party script is loaded.
+- With `activo: true`, the provider's official script is loaded only on `/solicitar` and its token is sent to
+  `POST /publico/solicitudes` as `captchaToken`.
+- If `activo` is `true` but `clavePublica` is missing (or the provider is unknown), the form shows a warning and
+  cannot be sent.
+- If the API rejects the token (`400`), the widget is reset and the user is asked to complete it again. Tokens are
+  single-use, so the widget is also reset after any other error the API answered.
+
+The app sends no Content-Security-Policy today. If you add one (in `next.config.ts` or at the proxy), allow the
+provider's domains in `script-src`, `frame-src` and `connect-src`: `challenges.cloudflare.com` (Turnstile),
+`www.google.com` and `www.gstatic.com` (reCAPTCHA), and `hcaptcha.com` and `*.hcaptcha.com` (hCaptcha).
 
 ## How it talks to the API (BFF pattern)
 
