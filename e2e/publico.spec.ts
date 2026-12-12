@@ -2,22 +2,16 @@ import { request } from "@playwright/test";
 import type { ConfiguracionPublica } from "../src/lib/api/tipos";
 import { API_URL, apiComoAdmin, asegurarCatalogo, crearReservaApi, dia as diaBase, expect, ipUnica, test } from "./utilidades";
 
-/**
- * Páginas públicas (sin sesión). Necesitan los endpoints /publico de la API;
- * si la API aún no los tiene (404), los tests se saltan.
- */
+/** Páginas públicas (sin sesión), servidas por los endpoints /publico de la API. */
 let config: ConfiguracionPublica | null = null;
 
 test.beforeAll(async () => {
   const ctx = await request.newContext({ baseURL: API_URL, extraHTTPHeaders: { "X-Forwarded-For": ipUnica() } });
   const res = await ctx.get("/publico/configuracion");
-  config = res.ok() ? ((await res.json()) as ConfiguracionPublica) : null;
+  expect(res.ok(), `GET /publico/configuracion respondió ${res.status()}`).toBe(true);
+  config = (await res.json()) as ConfiguracionPublica;
   await ctx.dispose();
-  if (config) await asegurarCatalogo();
-});
-
-test.beforeEach(() => {
-  test.skip(!config, "La API no tiene los endpoints públicos (/publico)");
+  await asegurarCatalogo();
 });
 
 const S = Date.now().toString(36).slice(-5);

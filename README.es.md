@@ -126,8 +126,7 @@ Playwright arranca Next en el puerto 3001 con `FORWARD_CLIENT_IP=1`. Borra el ar
 - **calidad:** Node 22, pnpm, `pnpm install --frozen-lockfile`, lint, `tsc --noEmit`, Vitest y `next build`.
 - **e2e:** clona el backend, lo arranca con SQLite temporal y un admin de prueba, y ejecuta Playwright.
 
-El job de e2e solo se ejecuta si el repositorio tiene el secreto de Actions **`BACKEND_REPO_TOKEN`**; sin él se
-salta y deja un aviso en el resumen. Sirve cualquier token con lectura sobre `JosueML/yumuri-backend`. La variable
+El repositorio del backend es público, así que el job de e2e lo clona sin token y se ejecuta siempre. La variable
 opcional de Actions **`BACKEND_REF`** permite probar contra otra rama del backend en lugar de `master`.
 
 ## Despliegue

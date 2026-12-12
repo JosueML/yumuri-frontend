@@ -117,9 +117,8 @@ Playwright starts Next.js on port 3001 with `FORWARD_CLIENT_IP=1`. Delete the SQ
 - **quality:** Node 22, `pnpm install --frozen-lockfile`, lint, `tsc --noEmit`, Vitest and `next build`.
 - **e2e:** clones the backend, starts it with a temporary SQLite database and a test admin, and runs Playwright.
 
-The e2e job only runs when the repository has a `BACKEND_REPO_TOKEN` Actions secret; without it the job is skipped
-with a warning. Any token with read access to `JosueML/yumuri-backend` works. Set the optional Actions variable
-`BACKEND_REF` to test against a backend branch other than `master`.
+The backend repository is public, so the e2e job clones it without a token and always runs. Set the optional Actions
+variable `BACKEND_REF` to test against a backend branch other than `master`.
 
 ## Project structure
 
