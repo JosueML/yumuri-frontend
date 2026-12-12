@@ -1,4 +1,4 @@
-import type { CalendarioPublico, ConfiguracionPublica, DisponibilidadPublica, ModoCoincidencias } from "../api/tipos";
+import type { CalendarioPublico, DisponibilidadPublica, ModoCoincidencias } from "../api/tipos";
 import { formatearFecha } from "../formato";
 
 export type Tono = "libre" | "aviso" | "bloqueado";
@@ -86,25 +86,4 @@ export function semanasCalendarioPublico(
   const semanas: (DiaPublico | null)[][] = [];
   for (let i = 0; i < celdas.length; i += 7) semanas.push(celdas.slice(i, i + 7));
   return semanas;
-}
-
-export type EstadoCaptcha =
-  | { tipo: "inactivo" }
-  | { tipo: "widget"; proveedor: ProveedorCaptcha; clave: string }
-  | { tipo: "no-disponible"; proveedor: string | null };
-
-/** Proveedores con widget en el formulario. Añadir uno aquí y en `widget-captcha.tsx`. */
-export const PROVEEDORES_CAPTCHA = ["turnstile"] as const;
-export type ProveedorCaptcha = (typeof PROVEEDORES_CAPTCHA)[number];
-
-/**
- * Qué hacer con el CAPTCHA según la configuración: nada si no está activo;
- * mostrar el widget si el proveedor está soportado y hay clave pública; si no,
- * el formulario no se puede enviar (la API rechazaría la solicitud sin token).
- */
-export function estadoCaptcha(captcha: ConfiguracionPublica["captcha"]): EstadoCaptcha {
-  if (!captcha.activo) return { tipo: "inactivo" };
-  const proveedor = PROVEEDORES_CAPTCHA.find((p) => p === captcha.proveedor);
-  if (proveedor && captcha.clavePublica) return { tipo: "widget", proveedor, clave: captcha.clavePublica };
-  return { tipo: "no-disponible", proveedor: captcha.proveedor };
 }

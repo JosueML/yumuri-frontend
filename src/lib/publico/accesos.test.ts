@@ -10,7 +10,7 @@ const config = (cambios: Partial<ConfiguracionPublica> = {}): ConfiguracionPubli
   disponibilidadPublica: true,
   preciosPublicos: false,
   coincidencias: { modo: "permitir", descripcion: "" },
-  captcha: { activo: false, proveedor: null },
+  captcha: { activo: false, proveedor: null, clavePublica: null },
   maxDiasConsulta: 365,
   ...cambios,
 });
