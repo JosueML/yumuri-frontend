@@ -1,67 +1,48 @@
 # Yumuri Frontend
 
-Panel web del sistema de reservas del **Campamento Yumuri**: las iglesias reservan el campamento con habitaciones
-y comidas, y el personal gestiona las solicitudes, el calendario y el catálogo.
+[Español](README.es.md)
 
-- **API:** [JosueML/yumuri-backend](https://github.com/JosueML/yumuri-backend) (NestJS). Su contrato está en
-  `ENDPOINTS.md` y `README.md` de ese repositorio.
-- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript estricto · Tailwind CSS 4 · pnpm · Vitest · Playwright.
+Web app for the **Campamento Yumuri** reservation system. Churches request the camp with rooms and meals from a
+public page, and the camp staff manage requests, the calendar and the catalog from an admin panel.
 
-## Cómo funciona la conexión con la API (patrón BFF)
+- **API:** [JosueML/yumuri-backend](https://github.com/JosueML/yumuri-backend) (NestJS). This app needs it
+  running.
+- **Stack:** Next.js 16 (App Router), React 19, strict TypeScript, Tailwind CSS 4, pnpm, Vitest and Playwright.
 
-El navegador **nunca** llama a la API directamente ni ve el token:
+## Features
 
-1. El formulario de login llama a una *server action* de Next, que hace `POST /auth/login` contra la API.
-2. El JWT se guarda en una cookie `httpOnly` (`secure` en producción, `sameSite=lax`, 8 h, como el token).
-3. Las páginas y las acciones se ejecutan en el servidor de Next, que llama a la API con
-   `Authorization: Bearer <token>`. Por eso no hace falta configurar CORS en la API.
-4. Si la API responde `401` (token caducado o usuario eliminado), se borra la cookie y se vuelve al login.
+- **Public pages, no account needed:**
+  - `/solicitar`: booking request form with the active rooms and meals. Accepts
+    `?entrada=YYYY-MM-DD&salida=YYYY-MM-DD` to prefill the dates.
+  - `/disponibilidad`: check a date range and a monthly calendar of booked days.
+  - The login page links to both.
+- **Staff panel:** dashboard, reservations (create, edit, approve with conflict resolution, reject, cancel,
+  finish, history), occupancy calendar, rooms and meals with price-change decisions, users, change history, audit
+  log and profile, according to each user's role.
+- **Camp details** (name, address, phone, email) and public options all come from the API. Nothing is hard-coded.
 
-## Páginas públicas (sin sesión)
+## How it talks to the API (BFF pattern)
 
-Fuera del panel, para que las iglesias soliciten reserva sin cuenta. Usan los endpoints `/publico/*` de la API
-(sección 9 de `ENDPOINTS.md`):
+The browser **never** calls the API directly and never sees the token:
 
-- **`/solicitar`:** formulario con las habitaciones y comidas activas (`GET /publico/catalogo`) que envía a
-  `POST /publico/solicitudes`. Incluye el campo trampa oculto `sitioWeb` (debe ir vacío; si un robot lo rellena, la
-  API responde como si aceptara pero no guarda nada) y admite `captchaToken` cuando la API active un CAPTCHA
-  (hoy hay widget para Turnstile, que necesitará que la configuración exponga la clave pública). Acepta
-  `?entrada=YYYY-MM-DD&salida=YYYY-MM-DD` para llegar con las fechas puestas.
-- **`/disponibilidad`:** consulta de un rango (`GET /publico/disponibilidad`) y calendario mensual de días ocupados
-  (`GET /publico/calendario?mes=YYYY-MM`).
+1. The login form calls a Next.js server action, which calls `POST /auth/login` on the API.
+2. The JWT is stored in an `httpOnly` cookie (`secure` in production, `sameSite=lax`, 8 hours like the token).
+3. Pages and actions run on the Next.js server, which calls the API with `Authorization: Bearer <token>`. That is
+   why the API does not need CORS for this app.
+4. If the API answers `401` (expired token or deleted user), the cookie is cleared and the user goes back to login.
 
-Qué se muestra lo decide `GET /publico/configuracion`: el nombre, la dirección, el teléfono y el email del campamento
-(nunca están escritos en el código), si las solicitudes y la disponibilidad están habilitadas, si los precios son
-públicos, el mínimo y el máximo de personas y la regla de coincidencias. La configuración se guarda un minuto en el
-servidor de Next para no gastar el límite de consultas por IP de la API.
+## Requirements
 
-## Requisitos
+- Node.js 22 and pnpm 10 (`corepack enable` installs the version pinned in `package.json`).
+- The backend running locally, by default on `http://localhost:3000`.
 
-- Node.js 22 y pnpm 10 (`corepack enable` instala la versión fijada en `package.json`).
-- El backend arrancado en local (por defecto en `http://localhost:3000`).
+## Getting started (local development)
 
-## Arrancar en local contra el backend
+1. **Start the backend** in another folder. Follow the
+   [backend README](https://github.com/JosueML/yumuri-backend#getting-started-local-development): clone it, copy
+   `.env.example` to `.env`, set `JWT_SECRET`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`, and run `pnpm run start:dev`.
 
-1. **Backend** (en otra carpeta):
-
-   ```bash
-   git clone https://github.com/JosueML/yumuri-backend
-   ```
-
-   ```bash
-   cd yumuri-backend && pnpm install && cp .env.example .env
-   ```
-
-   Edita `.env`: pon un `JWT_SECRET` largo y un `ADMIN_EMAIL` / `ADMIN_PASSWORD` (mín. 8 caracteres); el admin se
-   crea al arrancar si no hay usuarios. Después:
-
-   ```bash
-   pnpm run start:dev
-   ```
-
-   La API queda en `http://localhost:3000` (Swagger en `/docs`).
-
-2. **Frontend** (este repositorio):
+2. **Start the frontend** (this repository):
 
    ```bash
    pnpm install
@@ -75,80 +56,81 @@ servidor de Next para no gastar el límite de consultas por IP de la API.
    pnpm dev
    ```
 
-   Abre `http://localhost:3001` y entra con el admin del backend.
+   Open `http://localhost:3001` and sign in with the backend's admin account.
 
-### Variables de entorno
+### Environment variables
 
-| Variable | Descripción |
+| Variable | Description |
 |---|---|
-| `API_URL` | URL base de la API. Solo la usa el servidor de Next. En local `http://localhost:3000`. |
-| `FORWARD_CLIENT_IP` | Opcional (`1`). Reenvía a la API la IP del cliente en `X-Forwarded-For`. |
+| `API_URL` | API base URL. Used only by the Next.js server. Locally `http://localhost:3000` |
+| `FORWARD_CLIENT_IP` | Optional (`1`). Forwards the client IP to the API in `X-Forwarded-For` |
 
-> **Límite de peticiones.** La API limita a 100 peticiones por minuto y 5 intentos de login por minuto **por IP**.
-> Con el patrón BFF todas las peticiones salen del servidor de Next, así que sin más configuración todos los
-> usuarios compartirían ese límite. En producción, con Next detrás de un proxy inverso de confianza, activa
-> `FORWARD_CLIENT_IP=1` en el frontend y `TRUST_PROXY=1` en la API para que el límite se aplique por usuario.
-> No lo actives si Next está expuesto directamente a Internet: el cliente podría falsificar su IP.
+> **Rate limits.** The API allows 100 requests and 5 login attempts per minute **per IP**. With the BFF pattern
+> every request leaves from the Next.js server, so without extra setup all users would share that limit. In
+> production, with Next.js behind a trusted reverse proxy, set `FORWARD_CLIENT_IP=1` here and `TRUST_PROXY=1` in
+> the API so limits apply per user. Do not enable it if Next.js is exposed directly to the internet: clients could
+> spoof their IP.
+
+## Deployment
+
+It is a standard Next.js app listening on port 3001:
+
+```bash
+pnpm build && pnpm start
+```
+
+Set `NODE_ENV=production`, `API_URL` (the API's internal address if both run on the same network) and, behind a
+reverse proxy, `FORWARD_CLIENT_IP=1`. On Dokploy it builds with Nixpacks (`NIXPACKS_NODE_VERSION=22`). The frontend
+holds no secrets: the JWT secret lives only in the API.
 
 ## Scripts
 
-| Comando | Qué hace |
+| Command | Description |
 |---|---|
-| `pnpm dev` | Servidor de desarrollo en el puerto 3001 |
-| `pnpm build` / `pnpm start` | Build de producción y servidor en el puerto 3001 |
+| `pnpm dev` | Development server on port 3001 |
+| `pnpm build` / `pnpm start` | Production build and server on port 3001 |
 | `pnpm lint` | ESLint |
-| `pnpm typecheck` | Genera los tipos de rutas de Next y ejecuta `tsc --noEmit` |
-| `pnpm test` | Tests unitarios (Vitest) |
-| `pnpm test:e2e` | Tests e2e (Playwright) contra el backend real |
+| `pnpm typecheck` | Generate Next.js route types and run `tsc --noEmit` |
+| `pnpm test` | Unit tests (Vitest) |
+| `pnpm test:e2e` | End-to-end tests (Playwright) against the real backend |
 
-## Tests e2e en local
+## End-to-end tests locally
 
-Los e2e usan la API real con una base de datos SQLite temporal. Con el backend compilado (`pnpm run build`):
+The e2e tests use the real API with a temporary SQLite database. In the backend folder, after `pnpm run build`:
 
 ```bash
-NODE_ENV=development DB_TYPE=sqlite DB_FILE=/tmp/yumuri-e2e.sqlite JWT_SECRET=secreto-e2e ADMIN_EMAIL=admin@yumuri.test ADMIN_PASSWORD=admin-e2e-12345 TRUST_PROXY=1 TZ=America/Havana node dist/main
+NODE_ENV=development DB_TYPE=sqlite DB_FILE=/tmp/yumuri-e2e.sqlite JWT_SECRET=e2e-secret ADMIN_EMAIL=admin@yumuri.test ADMIN_PASSWORD=admin-e2e-12345 TRUST_PROXY=1 TZ=America/Havana node dist/main
 ```
 
-Y en este repositorio:
+Then in this repository:
 
 ```bash
 pnpm build && E2E_ADMIN_EMAIL=admin@yumuri.test E2E_ADMIN_PASSWORD=admin-e2e-12345 pnpm test:e2e
 ```
 
-Playwright arranca Next en el puerto 3001 con `FORWARD_CLIENT_IP=1`. Borra el archivo SQLite para empezar de cero.
+Playwright starts Next.js on port 3001 with `FORWARD_CLIENT_IP=1`. Delete the SQLite file to start from scratch.
 
 ## CI
 
-`.github/workflows/ci.yml` se ejecuta en cada PR y en cada push a `main`:
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`:
 
-- **calidad:** Node 22, pnpm, `pnpm install --frozen-lockfile`, lint, `tsc --noEmit`, Vitest y `next build`.
-- **e2e:** clona el backend, lo arranca con SQLite temporal y un admin de prueba, y ejecuta Playwright.
+- **quality:** Node 22, `pnpm install --frozen-lockfile`, lint, `tsc --noEmit`, Vitest and `next build`.
+- **e2e:** clones the backend, starts it with a temporary SQLite database and a test admin, and runs Playwright.
 
-### Secreto necesario: `BACKEND_REPO_TOKEN`
+The e2e job only runs when the repository has a `BACKEND_REPO_TOKEN` Actions secret; without it the job is skipped
+with a warning. Any token with read access to `JosueML/yumuri-backend` works. Set the optional Actions variable
+`BACKEND_REF` to test against a backend branch other than `master`.
 
-El backend es un repositorio privado y el `GITHUB_TOKEN` de Actions no puede leer otros repositorios. Para que el
-job de e2e funcione hay que crear el secreto **`BACKEND_REPO_TOKEN`**:
-
-1. En GitHub: *Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token*.
-2. *Repository access:* solo `JosueML/yumuri-backend`. *Permissions → Repository → Contents:* **Read-only**.
-3. En este repositorio: *Settings → Secrets and variables → Actions → New repository secret*, con el nombre
-   `BACKEND_REPO_TOKEN` y el token como valor.
-
-Sin el secreto, el job de e2e no falla: se salta y deja un aviso en el resumen de la ejecución.
-
-### Variable opcional: `BACKEND_REF`
-
-Por defecto el e2e usa la rama `master` del backend. Para probar contra otra rama (por ejemplo, la de los endpoints
-públicos mientras su PR no esté fusionado), crea en *Settings → Secrets and variables → Actions → Variables* la
-variable **`BACKEND_REF`** con el nombre de la rama. Si la API no tiene los endpoints `/publico`, los tests de las
-páginas públicas se saltan.
-
-## Estructura
+## Project structure
 
 ```text
 src/
-  app/          rutas (App Router)
-  lib/          cliente de la API, sesión y utilidades (solo servidor salvo indicación)
-  test/         configuración de Vitest
-e2e/            tests de Playwright
+  app/    routes (App Router)
+  lib/    API client, session and helpers (server-only unless noted)
+  test/   Vitest setup
+e2e/      Playwright tests
 ```
+
+## License
+
+[MIT](LICENSE) © JosueML
